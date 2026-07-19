@@ -76,6 +76,7 @@
     "@vitest/coverage-v8": "^4.0.18",
     "dotenv": "^17.4.2",
     "husky": "^9.1.7",
+    "openai": "^6.26.0",
     "ts-json-schema-generator": "^2.9.0",
     "typebox": "^1.0.0",
     "typescript": "^5.9.3",
