@@ -49,6 +49,9 @@ importers:
       husky:
         specifier: ^9.1.7
         version: 9.1.7
+      openai:
+        specifier: ^6.26.0
+        version: 6.26.0(ws@8.19.0)(zod@3.25.76)
       ts-json-schema-generator:
         specifier: ^2.9.0
         version: 2.9.0
