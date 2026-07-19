@@ -22,20 +22,30 @@ function resolvePiAiInternalPath(...segments: string[]): string {
 }
 
 /**
- * pi's extension host (jiti) only aliases a curated subset of
- * @earendil-works/pi-ai for extensions: the root, /compat, /oauth, and
- * /providers/all (see pi-coding-agent's core/extensions/loader.js
- * VIRTUAL_MODULES / getAliases()). `api/openai-responses-shared` — where
+ * pi's extension host (jiti) only aliases a small, curated subset of
+ * @earendil-works/pi-ai for extensions — see pi-coding-agent's
+ * core/extensions/loader.js (getAliases() / VIRTUAL_MODULES) for whichever
+ * entrypoints the installed pi-coding-agent version actually exposes; this
+ * list has changed between versions. `api/openai-responses-shared` — where
  * convertResponsesMessages/convertResponsesTools/processResponsesStream
- * live — isn't in that list, so a normal `import ... from
- * "@earendil-works/pi-ai/api/openai-responses-shared"` resolves against
- * the /compat alias's already-resolved file and produces a broken path
- * like ".../pi-ai/dist/compat.js/api/openai-responses-shared".
+ * live — has never been one of them, so a normal `import ... from
+ * "@earendil-works/pi-ai/api/openai-responses-shared"` (or even
+ * `import.meta.resolve` of that same specifier, which jiti intercepts the
+ * same way) resolves against whichever aliased entrypoint prefix-matches
+ * "@earendil-works/pi-ai" and produces a broken path like
+ * ".../pi-ai/dist/compat.js/api/openai-responses-shared".
  *
  * Load it directly from pi's own installed copy instead, bypassing that
  * alias table entirely via a computed file:// import (jiti's alias
  * matching is a fixed lookup by literal bare specifier string, so it never
  * sees or intercepts this computed URL).
+ *
+ * Only supports pi's standard Node/npm distribution (a real `dist/cli.js`
+ * next to a real `node_modules` tree). pi-coding-agent's own loader also
+ * supports a compiled-Bun-binary distribution where pi-ai is statically
+ * bundled and there is no such file on disk at all — this loader doesn't
+ * (and structurally can't) support that mode; it fails with a "Cannot find
+ * module" error rather than pi's own clearer virtual-module wiring.
  */
 export function loadOpenAIResponsesShared(): Promise<
   typeof OpenAIResponsesSharedModule
