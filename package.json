@@ -35,7 +35,8 @@
   },
   "dependencies": {
     "@aliou/pi-utils-settings": "^0.18.0",
-    "@aliou/pi-utils-ui": "^0.5.0"
+    "@aliou/pi-utils-ui": "^0.5.0",
+    "openai": "^6.26.0"
   },
   "peerDependencies": {
     "@earendil-works/pi-ai": ">=0.80.4",
@@ -76,7 +77,6 @@
     "@vitest/coverage-v8": "^4.0.18",
     "dotenv": "^17.4.2",
     "husky": "^9.1.7",
-    "openai": "^6.26.0",
     "ts-json-schema-generator": "^2.9.0",
     "typebox": "^1.0.0",
     "typescript": "^5.9.3",

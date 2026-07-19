@@ -5,6 +5,7 @@ import {
 } from "@earendil-works/pi-ai";
 import { getApiProvider } from "@earendil-works/pi-ai/compat";
 import type { ResponseStreamEvent } from "openai/resources/responses/responses";
+import { Stream } from "openai/streaming";
 import type { ProviderCompatibility } from "../../../src/api/types";
 import type {
   AssistantMessageEventStream,
@@ -21,41 +22,10 @@ import { loadOpenAIResponsesShared } from "./pi-ai-internal";
  * openai-responses provider always attaches `Authorization: Bearer <key>`
  * once any apiKey is configured, so it can never satisfy that contract.
  * This performs the request with a raw, header-less fetch instead, reusing
- * pi-ai's own message/stream conversion helpers for correctness.
+ * pi-ai's own message/stream conversion helpers (via pi-ai-internal.ts) and
+ * the openai SDK's own Stream.fromSSEResponse for response parsing, so only
+ * the auth behavior differs from the built-in provider.
  */
-async function* sseEvents(
-  response: Response,
-): AsyncGenerator<ResponseStreamEvent> {
-  const reader = response.body?.getReader();
-  if (!reader) return;
-  const decoder = new TextDecoder();
-  let buf = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    let boundary = buf.indexOf("\n\n");
-    while (boundary >= 0) {
-      const chunk = buf.slice(0, boundary);
-      buf = buf.slice(boundary + 2);
-      for (const line of chunk.split("\n")) {
-        if (line.startsWith("data:")) {
-          const data = line.slice(5).trim();
-          if (data === "[DONE]") return;
-          try {
-            yield JSON.parse(data) as ResponseStreamEvent;
-          } catch (parseError) {
-            // Intentionally ignored: a malformed/partial SSE chunk should not
-            // abort the whole stream.
-            void parseError;
-          }
-        }
-      }
-      boundary = buf.indexOf("\n\n");
-    }
-  }
-}
-
 function streamApertureOpenAIResponsesNoAuth(
   model: Model<Api>,
   context: Context,
@@ -124,7 +94,11 @@ function streamApertureOpenAIResponsesNoAuth(
       }
 
       stream.push({ type: "start", partial: output });
-      await processResponsesStream(sseEvents(resp), output, stream, model, {});
+      const events = Stream.fromSSEResponse<ResponseStreamEvent>(
+        resp,
+        new AbortController(),
+      );
+      await processResponsesStream(events, output, stream, model, {});
       if (output.stopReason === "aborted" || output.stopReason === "error") {
         throw new Error("An unknown error occurred");
       }
@@ -198,10 +172,8 @@ export function buildStreamSimple(routeByModelId: Map<string, ModelRoute>) {
     const route = routeByModelId.get(model.id);
     const api = route?.api ?? "openai-completions";
 
-    // pi-ai's built-in openai-responses provider always attaches an
-    // Authorization header once any apiKey is configured; Aperture's /v1
-    // surface rejects any present Authorization header on this deployment.
-    // Route this compatibility mode through a header-less transport instead.
+    // See streamApertureOpenAIResponsesNoAuth above: Aperture rejects any
+    // Authorization header on this compatibility mode.
     if (api === "openai-responses") {
       return streamApertureOpenAIResponsesNoAuth(
         { ...model, api },
