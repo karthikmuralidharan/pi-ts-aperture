@@ -50,7 +50,9 @@ export class ApertureRuntime {
 
       const providerBaseUrl = shouldUseGatewayRootForProxy(api)
         ? resolveGatewayUrl(config)
-        : baseUrl;
+        : api === "bedrock-converse-stream"
+          ? `${resolveGatewayUrl(config)}/bedrock`
+          : baseUrl;
       if (!providerBaseUrl) continue;
 
       // Provenance headers (Referer, X-Title) and x-session-id are injected
