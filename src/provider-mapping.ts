@@ -22,6 +22,9 @@ export function mapProxyProviders(
   const gatewayProviderIds = new Set(
     gatewayProviders.map((provider) => provider.id),
   );
+  const hasBedrockGatewayProvider = gatewayProviders.some(
+    (provider) => provider.compatibility.bedrock_converse,
+  );
   const existing = new Map(
     existingProviders.map((provider) => [provider.id, provider]),
   );
@@ -29,7 +32,10 @@ export function mapProxyProviders(
   return Array.from(
     localModels.reduce((providers, model) => {
       if (model.provider === "aperture") return providers;
-      if (!gatewayProviderIds.has(model.provider)) return providers;
+      const matchesBedrockGateway =
+        model.api === "bedrock-converse-stream" && hasBedrockGatewayProvider;
+      if (!gatewayProviderIds.has(model.provider) && !matchesBedrockGateway)
+        return providers;
       providers.add(model.provider);
       return providers;
     }, new Set<string>()),
@@ -37,7 +43,13 @@ export function mapProxyProviders(
     .sort((a, b) => a.localeCompare(b))
     .map((id) => ({
       id,
-      name: names.get(id),
+      name:
+        names.get(id) ??
+        (id === "amazon-bedrock" && hasBedrockGatewayProvider
+          ? gatewayProviders.find(
+              (provider) => provider.compatibility.bedrock_converse,
+            )?.name
+          : undefined),
       shouldCheckGatewayModels:
         existing.get(id)?.shouldCheckGatewayModels ?? true,
     }));

@@ -56,6 +56,35 @@ describe("mapProxyProviders", () => {
     expect(result[0].shouldCheckGatewayModels).toBe(true);
   });
 
+  test("matches Pi's Bedrock provider to a gateway Bedrock-compatible provider", () => {
+    const result = mapProxyProviders(
+      [
+        {
+          ...localModel(
+            "amazon-bedrock",
+            "https://bedrock-runtime.us-east-1.amazonaws.com",
+          ),
+          api: "bedrock-converse-stream",
+        },
+      ],
+      [
+        {
+          ...gatewayProvider("bedrock"),
+          compatibility: { bedrock_converse: true },
+        },
+      ],
+      [],
+    );
+
+    expect(result).toEqual([
+      {
+        id: "amazon-bedrock",
+        name: "bedrock",
+        shouldCheckGatewayModels: true,
+      },
+    ]);
+  });
+
   test("returns nothing when no local provider matches a gateway provider ID", () => {
     const localModels = [localModel("unmatched", "https://example.com")];
     const gatewayProviders = [gatewayProvider("anthropic")];

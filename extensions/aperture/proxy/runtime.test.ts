@@ -23,7 +23,7 @@ function model(provider: string, id: string, api?: Api): Model<Api> {
 }
 
 function provider(id: string, models: string[]) {
-  return { id, name: id, models, compatibility: {} };
+  return { id, name: id, description: "", models, compatibility: {} };
 }
 
 function proxyConfig(
@@ -77,6 +77,33 @@ describe("ApertureRuntime.sync", () => {
     expect(shouldUseGatewayRootForProxy("openai-codex-responses")).toBe(true);
     expect(shouldUseGatewayRootForProxy("anthropic-messages")).toBe(true);
     expect(shouldUseGatewayRootForProxy("openai-responses")).toBe(false);
+    expect(shouldUseGatewayRootForProxy("bedrock-converse-stream")).toBe(false);
+  });
+
+  test("routes Bedrock models through Aperture's Bedrock-compatible surface", async () => {
+    getConfig.mockReturnValue(
+      proxyConfig([{ id: "amazon-bedrock", shouldCheckGatewayModels: false }]),
+    );
+    const registerProvider = vi.fn();
+
+    await new ApertureRuntime().sync({
+      registerProvider,
+      getModels: () => [
+        model(
+          "amazon-bedrock",
+          "us.anthropic.claude-opus-4-8",
+          "bedrock-converse-stream",
+        ),
+      ],
+    });
+
+    expect(registerProvider).toHaveBeenCalledWith(
+      "amazon-bedrock",
+      expect.objectContaining({
+        api: "bedrock-converse-stream",
+        baseUrl: "http://gateway.test/bedrock",
+      }),
+    );
   });
 
   test("uses gateway root for Anthropic and Codex because Pi appends API paths", async () => {
@@ -176,6 +203,7 @@ describe("ApertureRuntime.checkMissingModels", () => {
       onboarding: { enabled: false },
       proxy: { enabled: false, upstreamProviders: [] },
       dedicated: { enabled: true, providers: [] },
+      connectors: { enabled: false, pinnedTools: [], discoveryTools: true },
     });
 
     const notify = await check([model("synthetic", "foo")]);
